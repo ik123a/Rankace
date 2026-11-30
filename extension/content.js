@@ -14,6 +14,37 @@
 
   const vitalsState = { lcpMs: null, cls: 0 };
 
+  // The inspector injects its own pill, drawer and bounding boxes into the
+  // page. Without excluding them, a second audit (triggered when the drawer
+  // opens) counts the inspector's own text and links as PAGE content: on the
+  // test fixture the score jumped from 4 to 18 and "Thin Content" vanished.
+  // Every DOM-derived metric below therefore reads through these helpers so
+  // the pill, the in-page drawer and the native side panel report identical
+  // facts for the same page state.
+  const RANKACE_UI_SELECTOR = [
+    "#rankace-floating-pill",
+    "#rankace-inpage-drawer",
+    ".rankace-defect-box",
+    ".rankace-defect-callout",
+    '[id^="rankace-"]',
+    '[class*="rankace-"]'
+  ].join(", ");
+
+  function isRankaceUi(el) {
+    return !!(el && el.closest && el.closest(RANKACE_UI_SELECTOR));
+  }
+
+  function pageElements(selector, root = document) {
+    return Array.from(root.querySelectorAll(selector)).filter((el) => !isRankaceUi(el));
+  }
+
+  function cleanBodyText() {
+    const clone = document.body ? document.body.cloneNode(true) : null;
+    if (!clone) return "";
+    clone.querySelectorAll(`${RANKACE_UI_SELECTOR}, script, style, noscript`).forEach((el) => el.remove());
+    return (clone.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
   /** Observe live Core Web Vitals metrics (LCP and CLS) when supported. */
   function initVitalsObservers() {
     if (typeof PerformanceObserver !== "function") return;
@@ -183,7 +214,7 @@
     }
 
     // D. Headings Structure (H1, H2, H3)
-    const h1s = Array.from(document.querySelectorAll("h1"));
+    const h1s = pageElements("h1");
     if (h1s.length === 0) {
       issues.push({
         id: "h1_missing",
@@ -228,11 +259,11 @@
       }
     }
 
-    const h2s = Array.from(document.querySelectorAll("h2"));
-    const h3s = Array.from(document.querySelectorAll("h3"));
+    const h2s = pageElements("h2");
+    const h3s = pageElements("h3");
 
     // E. Images & Alt Text Inspector (Only audit real, visible, measurable content images)
-    const images = Array.from(document.querySelectorAll("img"));
+    const images = pageElements("img");
     let missingAltCount = 0;
     images.forEach((img, idx) => {
       // 1. Must be rendered in the document layout
@@ -283,7 +314,7 @@
     }
 
     // F. Hyperlinks & Anchor Text Inspector
-    const links = Array.from(document.querySelectorAll("a[href]"));
+    const links = pageElements("a[href]");
     let emptyLinkCount = 0;
     links.forEach((a, idx) => {
       if (!a.isConnected) return;
@@ -336,7 +367,7 @@
     }
 
     // G. Content Density & Word Count
-    const bodyText = (document.body ? document.body.innerText || "" : "").replace(/\s+/g, " ").trim();
+    const bodyText = cleanBodyText();
     const wordCount = bodyText ? bodyText.split(" ").length : 0;
     if (wordCount < 250) {
       issues.push({
@@ -431,7 +462,7 @@
     }
 
     // J. Heading outline (document order, H1–H6) ----------------------
-    const headingNodes = Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6"));
+    const headingNodes = pageElements("h1, h2, h3, h4, h5, h6");
     const headingCounts = { h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0 };
     headingNodes.forEach((node) => {
       const level = node.tagName.toLowerCase();
@@ -495,7 +526,7 @@
     }
 
     // L. Structured data ---------------------------------------------
-    const jsonLdBlocks = Array.from(document.querySelectorAll('script[type="application/ld+json"]'));
+    const jsonLdBlocks = pageElements('script[type="application/ld+json"]');
     const jsonLdTypes = [];
     const schemaItems = [];
     let invalidJsonLd = 0;
@@ -558,7 +589,7 @@
         }
       }
     });
-    const microdataItems = document.querySelectorAll("[itemscope][itemtype]").length;
+    const microdataItems = pageElements("[itemscope][itemtype]").length;
 
     if (invalidJsonLd > 0) {
       issues.push({
@@ -633,7 +664,7 @@
 
     const isHttps = location.protocol === "https:";
     const mixedContent = isHttps
-      ? Array.from(document.querySelectorAll("img[src], script[src], link[href], iframe[src]")).filter((el) => {
+      ? pageElements("img[src], script[src], link[href], iframe[src]").filter((el) => {
           const value = el.getAttribute("src") || el.getAttribute("href") || "";
           return /^http:\/\//i.test(value);
         })
@@ -652,7 +683,7 @@
     }
 
     // Hreflang: a set that never references itself is the most common mistake.
-    const hreflangNodes = Array.from(document.querySelectorAll('link[rel="alternate"][hreflang]'));
+    const hreflangNodes = pageElements('link[rel="alternate"][hreflang]');
     const hreflangCodes = hreflangNodes.map((node) => (node.getAttribute("hreflang") || "").toLowerCase());
     if (hreflangNodes.length > 0 && !hreflangCodes.includes("x-default")) {
       issues.push({
@@ -668,7 +699,7 @@
     }
 
     // N. Link profile --------------------------------------------------
-    const hrefLinks = Array.from(document.querySelectorAll("a[href]"));
+    const hrefLinks = pageElements("a[href]");
     let internalLinks = 0;
     let externalLinks = 0;
     let nofollowLinks = 0;
@@ -707,7 +738,7 @@
     }
 
     // O. Image detail --------------------------------------------------
-    const allImages = Array.from(document.querySelectorAll("img"));
+    const allImages = pageElements("img");
     let imagesMissingDimensions = 0;
     let lazyImages = 0;
     allImages.forEach((img) => {
@@ -787,7 +818,7 @@
         mixedContent: mixedContent.length,
         wordCount,
         readingTimeMinutes: Math.max(1, Math.round(wordCount / 200)),
-        domNodes: document.getElementsByTagName("*").length,
+        domNodes: Array.from(document.getElementsByTagName("*")).filter((el) => !isRankaceUi(el)).length,
         scripts: document.scripts.length,
         stylesheets: document.styleSheets.length
       }
@@ -2134,7 +2165,7 @@
 
     if (request.action === "HIGHLIGHT_NOFOLLOW") {
       clearAllHighlights();
-      const nofollowIssues = Array.from(document.querySelectorAll('a[href]'))
+      const nofollowIssues = pageElements('a[href]')
         .filter((a) => ((a.getAttribute("rel") || "").toLowerCase().includes("nofollow")))
         .map((a, idx) => ({
           id: `nofollow_${idx}`,
