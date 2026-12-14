@@ -4,6 +4,8 @@
 
 AI-powered SEO intelligence and search visibility platform for websites that want to discover where their next organic search-growth opportunity is hiding.
 
+> **Get the standalone skill:** [RankAce SEO & AI Readiness Audit on Gumroad — $13](https://ishaanova13.gumroad.com/l/rankace-seo-audit) · [also on Agensi](https://www.agensi.io/skills/rankace-seo-ai-readiness-audit) · [All-3 bundle — $34](https://ishaanova13.gumroad.com/l/agent-skills-bundle-all-3)
+
 ---
 
 ## 1. Problem & Philosophy
