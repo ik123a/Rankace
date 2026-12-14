@@ -1,0 +1,4 @@
+# Optional performance/parsing upgrades (the analyzer also runs on Python 3.10+ stdlib alone).
+httpx>=0.27,<1.0
+beautifulsoup4>=4.12,<5.0
+lxml>=5.0,<6.0
