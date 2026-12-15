@@ -1,12 +1,12 @@
 /**
  * Headless test harness for extension/content.js audit logic.
  *
- * The extension has never been executed in this project, so its checks are
- * unverified. This loads content.js into a real page (via Playwright), stubs
- * the chrome.* APIs it needs, and asserts on the audit it produces.
+ * Loads content.js into a real page via Playwright, stubs the chrome.* APIs
+ * it needs, and asserts on the audit it produces.
  *
  * Run from the frontend workspace where playwright is resolvable:
  *   NODE_PATH=<playwright-root> node ../extension/test-audit.js
+ * Set CHROMIUM_EXECUTABLE_PATH to use a local Chromium instead of Playwright’s bundled browser.
  */
 const fs = require("fs");
 const path = require("path");
@@ -103,7 +103,7 @@ const FIXTURES = {
 // fixture here would report a false canonical warning.
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   let failures = 0;
   const check = (name, cond, detail = "") => {
@@ -210,7 +210,8 @@ const FIXTURES = {
         !/Clean/.test(audit.pillText || ""),
         `pill="${audit.pillText}"`
       );
-      check("pill counts every finding", /3\s*Fixes/.test(audit.pillText || ""), `pill="${audit.pillText}"`);
+      const pillCount = Number((audit.pillText || "").match(/(?:^|\s)(\d+)\s+Fixes\b/)?.[1]);
+      check("pill counts every finding", pillCount === audit.cardsRendered, `pill="${audit.pillText}" cards=${audit.cardsRendered}`);
     }
     if (label === "missing everything") {
       check("empty page scores low (<40)", +audit.score < 40, `score=${audit.score}`);

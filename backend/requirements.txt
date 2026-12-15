@@ -10,7 +10,7 @@ passlib[bcrypt]==1.*
 python-multipart==0.0.*
 httpx==0.27.*
 beautifulsoup4==4.*
-lxml==5.*
+lxml==6.*
 urllib3==2.*
 # Scrapling powers the crawler (C-backed Selector, stealth fetching). It is
 # imported inside a try/except in app/crawler/crawler.py with a BeautifulSoup
